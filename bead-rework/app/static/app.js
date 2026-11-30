@@ -84,6 +84,10 @@ document.getElementById("submit-setup").addEventListener("click", async () => {
 
 // ---------------- 返工区 ----------------
 
+// 页面当前显示的珠号版本：每次渲染时以服务端状态为准；
+// 拆珠请求带上它，改号先成功时旧页的拆珠会被后端拒绝并刷新。
+let currentVersion = 0;
+
 function showBoardError(msg) {
   boardOk.hidden = true;
   boardError.textContent = msg;
@@ -100,11 +104,12 @@ async function removeBead(bead, el) {
   const resp = await fetch("/api/remove", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ bead }),
+    body: JSON.stringify({ bead, version: currentVersion }),
   });
   const data = await resp.json();
   if (!data.ok) {
-    // 误选不可拆珠：后端未改状态，前端同样保留原珠序
+    // 误选不可拆珠或页面珠号已过期：后端未改状态，前端同样保留原珠序；
+    // 若后端回了最新状态（如改号后的新珠序），直接按它刷新
     showBoardError(data.error);
     if (el) {
       el.classList.add("not-removable-click");
@@ -119,6 +124,9 @@ async function removeBead(bead, el) {
 }
 
 function render(state, keepMessages = false) {
+  // 记录服务端珠号版本，后续拆珠请求带回
+  currentVersion = state.version;
+
   // 状态横幅
   const banner = document.getElementById("status-banner");
   banner.hidden = false;
@@ -218,9 +226,68 @@ function render(state, keepMessages = false) {
     state.kept.length ? state.kept.map(b => `珠${b}`).join("、") : "无";
   document.getElementById("removed-list").textContent =
     state.removed.length ? state.removed.map(b => `珠${b}`).join("、") : "无";
+  document.getElementById("version-value").textContent = `v${state.version}`;
 
   if (!keepMessages) boardOk.hidden = true;
 }
+
+// ---------------- 工艺图改号 ----------------
+
+const renumberRows = document.getElementById("renumber-rows");
+
+function addRenumberRow(oldVal = "", newVal = "") {
+  const row = document.createElement("div");
+  row.className = "renumber-row";
+  row.innerHTML = `
+    <input type="number" min="1" step="1" class="rn-old" placeholder="旧号" value="${escapeHtml(oldVal)}">
+    <span class="rn-arrow">→</span>
+    <input type="number" min="1" step="1" class="rn-new" placeholder="新号" value="${escapeHtml(newVal)}">
+    <button type="button" class="del">删除</button>
+  `;
+  row.querySelector(".del").addEventListener("click", () => row.remove());
+  renumberRows.appendChild(row);
+}
+
+function resetRenumberRows() {
+  renumberRows.innerHTML = "";
+  addRenumberRow();
+  addRenumberRow(); // 默认两行，方便直接填一组对调
+}
+
+document.getElementById("add-renumber").addEventListener("click", () => addRenumberRow());
+
+document.getElementById("submit-renumber").addEventListener("click", async () => {
+  const pairs = [];
+  let formError = null;
+  renumberRows.querySelectorAll(".renumber-row").forEach(row => {
+    const oldRaw = row.querySelector(".rn-old").value.trim();
+    const newRaw = row.querySelector(".rn-new").value.trim();
+    if (!oldRaw && !newRaw) return; // 整行留空则忽略
+    if (!oldRaw || !newRaw) {
+      formError = "每组都要同时填旧号和新号，整行留空可忽略";
+      return;
+    }
+    pairs.push({ old: oldRaw, new: newRaw });
+  });
+  if (formError) { showBoardError(formError); return; }
+  if (!pairs.length) { showBoardError("至少填写一组「旧号 → 新号」"); return; }
+
+  const resp = await fetch("/api/renumber", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pairs }),
+  });
+  const data = await resp.json();
+  if (!data.ok) {
+    // 整批退回：珠序不变；若后端回了状态则按它刷新核对
+    showBoardError(data.error);
+    if (data.state) render(data.state, true);
+    return;
+  }
+  resetRenumberRows();
+  render(data.state);
+  if (data.state.message) showBoardOk(data.state.message);
+});
 
 document.getElementById("reset-btn").addEventListener("click", async () => {
   const resp = await fetch("/api/reset", { method: "POST" });
@@ -244,3 +311,5 @@ document.getElementById("reinit-btn").addEventListener("click", () => {
 // 初始化两根空白绳
 addCordRow();
 addCordRow();
+// 改号区默认两组空行
+resetRenumberRows();

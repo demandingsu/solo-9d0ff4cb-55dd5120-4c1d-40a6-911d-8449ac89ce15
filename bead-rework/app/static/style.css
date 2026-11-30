@@ -134,12 +134,30 @@ h3 { margin: 0 0 8px; font-size: 15px; color: #5a3d27; }
 }
 
 .meta-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
   margin: 14px 0; font-size: 14px;
 }
 .meta-grid > div {
   background: #faf6ef; border-radius: 7px; padding: 10px 12px;
   border: 1px solid #e2d6c5;
+}
+
+/* ---------- 工艺图改号 ---------- */
+.renumber-box {
+  background: #faf6ef; border: 1px solid #e2d6c5;
+  border-radius: 8px; padding: 14px 16px; margin-bottom: 14px;
+}
+.renumber-row {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+}
+.renumber-row input {
+  width: 110px; padding: 7px 10px;
+  border: 1px solid #c9bdae; border-radius: 6px; font-size: 14px;
+}
+.rn-arrow { color: #7a6c5b; font-weight: 700; }
+.renumber-row .del {
+  border: none; background: #b5533f; color: #fff;
+  border-radius: 6px; padding: 6px 10px; cursor: pointer;
 }
 
 @media (max-width: 760px) {

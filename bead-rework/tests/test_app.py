@@ -29,6 +29,11 @@ def post(client, url, payload=None):
                        content_type="application/json")
 
 
+def remove(client, bead, version=0):
+    """拆一颗珠；本文件用例不改号，版本恒为 0。"""
+    return post(client, "/api/remove", {"bead": bead, "version": version})
+
+
 def test_index_renders(client):
     resp = client.get("/")
     assert resp.status_code == 200
@@ -45,7 +50,7 @@ def test_full_flow_with_shared_bead_and_reorder(client):
     assert state["possible"] is True
 
     # 中途改拆顺序：先拆 6（非建议的第一步 1），后端重算
-    r = post(client, "/api/remove", {"bead": 6})
+    r = remove(client, 6)
     assert r.status_code == 200
     state = r.get_json()["state"]
     assert 6 in state["removed"]
@@ -59,7 +64,7 @@ def test_full_flow_with_shared_bead_and_reorder(client):
     assert len(state["plan"]) == 4  # 已拆 1 颗，剩 4 颗
 
     # 拆共用珠 3 之前，它在绳A 上还没露出 -> 不可拆
-    r = post(client, "/api/remove", {"bead": 3})
+    r = remove(client, 3)
     assert r.status_code == 409
     body = r.get_json()
     assert "不可拆" in body["error"]
@@ -68,13 +73,13 @@ def test_full_flow_with_shared_bead_and_reorder(client):
 
     # 按顺序拆 1、2，3 才在两根绳的敞端同时露出
     for bead in (1, 2):
-        r = post(client, "/api/remove", {"bead": bead})
+        r = remove(client, bead)
         assert r.status_code == 200
     state = r.get_json()["state"]
     assert 3 in state["removable"]
 
     # 拆共用珠 3：两根绳同时移除
-    r = post(client, "/api/remove", {"bead": 3})
+    r = remove(client, 3)
     state = r.get_json()["state"]
     assert 3 in state["removed"]
     cord_a = next(c for c in state["cords"] if c["name"] == "绳A")
@@ -83,7 +88,7 @@ def test_full_flow_with_shared_bead_and_reorder(client):
     assert cord_b["beads"] == [5]
 
     # 取出错珠，标记完成
-    r = post(client, "/api/remove", {"bead": 4})
+    r = remove(client, 4)
     state = r.get_json()["state"]
     assert r.status_code == 200
     assert state["solved"] is True
@@ -93,21 +98,21 @@ def test_full_flow_with_shared_bead_and_reorder(client):
 def test_illegal_click_keeps_order_and_allows_retry(client):
     post(client, "/api/init", DEMO_PAYLOAD)
     # 珠 2 在绳A 内部，不可拆
-    r = post(client, "/api/remove", {"bead": 2})
+    r = remove(client, 2)
     assert r.status_code == 409
     state = r.get_json()["state"]
     assert state["removed"] == []
     cord_a = next(c for c in state["cords"] if c["name"] == "绳A")
     assert cord_a["beads"] == [1, 2, 3, 4]
     # 再点合法珠 1，正常工作
-    r = post(client, "/api/remove", {"bead": 1})
+    r = remove(client, 1)
     assert r.status_code == 200
     assert r.get_json()["state"]["removed"] == [1]
 
 
 def test_kept_bead_cannot_be_removed(client):
     post(client, "/api/init", DEMO_PAYLOAD)
-    r = post(client, "/api/remove", {"bead": 5})
+    r = remove(client, 5)
     assert r.status_code == 409
     assert "保留珠" in r.get_json()["error"] or "不可拆" in r.get_json()["error"]
 
@@ -150,8 +155,8 @@ def test_validation_errors(client):
 
 def test_reset_restores_initial_order(client):
     post(client, "/api/init", DEMO_PAYLOAD)
-    post(client, "/api/remove", {"bead": 1})
-    post(client, "/api/remove", {"bead": 6})
+    remove(client, 1)
+    remove(client, 6)
     r = post(client, "/api/reset")
     state = r.get_json()["state"]
     assert state["removed"] == []
@@ -162,4 +167,4 @@ def test_reset_restores_initial_order(client):
 
 def test_state_requires_init(client):
     assert client.get("/api/state").status_code == 404
-    assert post(client, "/api/remove", {"bead": 1}).status_code == 400
+    assert remove(client, 1).status_code == 400

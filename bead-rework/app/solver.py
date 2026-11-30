@@ -257,6 +257,73 @@ def build_puzzle(
                   all_beads=frozenset(all_beads))
 
 
+# --------------------------------------------------------------------------
+# 工艺图改号
+# --------------------------------------------------------------------------
+
+
+def build_renumber_map(
+    pairs: list[tuple[int, int]],
+    universe: set[int] | frozenset[int],
+) -> dict[int, int]:
+    """同批改号映射：所有旧号按改号前的编号同时认珠。
+
+    pairs 为 (旧号, 新号) 列表；universe 为挂饰全部珠号（含已拆下的珠）。
+    返回覆盖 universe 的完整映射（未登记改号的珠映射到自身），因此两个
+    珠号对调（如 3→9 与 9→3 同批）是同时交换，不会链式传导。
+
+    以下情况抛 ValidationError，调用方应整批退回、保持原状态：
+    * 旧号不在挂饰上（含已拆下的珠）；
+    * 同一旧号在一批里重复登记；
+    * 改完后有两颗珠同号——已拆下的珠也算在内。
+    """
+    if not pairs:
+        raise ValidationError("至少填写一组「旧号 → 新号」")
+    mapping: dict[int, int] = {}
+    for old, new in pairs:
+        if old not in universe:
+            raise ValidationError(
+                f"旧号 {old} 不在挂饰上（含已拆下的珠），整批未生效"
+            )
+        if old in mapping:
+            raise ValidationError(f"旧号 {old} 在同一批里重复登记，整批未生效")
+        mapping[old] = new
+    # 同时生效：先按改号前编号算出每颗珠的最终号，再统一校验
+    final = {b: mapping.get(b, b) for b in universe}
+    owner: dict[int, int] = {}
+    for b in sorted(universe):
+        n = final[b]
+        if n in owner:
+            raise ValidationError(
+                f"改号后珠 {owner[n]} 与珠 {b} 会同号（都是 {n}），整批已退回"
+            )
+        owner[n] = b
+    return final
+
+
+def apply_renumber(
+    cord_inputs: list[dict],
+    kept_raw: str,
+    target_raw: str,
+    removed: list[int],
+    final: dict[int, int],
+) -> tuple[list[dict], str, str, list[int]]:
+    """把改号映射落到录入数据与已拆清单上。
+
+    共用珠出现在多根绳的珠序里，逐绳改写即在所穿的每根绳上一起换号；
+    保留珠、错珠、已拆清单同步换号，仍对应原来的珠子。返回新的
+    (cord_inputs, kept_raw, target_raw, removed)，不修改入参。
+    """
+    new_cords: list[dict] = []
+    for item in cord_inputs:
+        beads = _parse_int_list(item.get("beads", ""), "珠序")
+        new_cords.append({**item, "beads": ",".join(str(final[b]) for b in beads)})
+    new_kept = ",".join(str(final[b]) for b in _parse_int_list(kept_raw, "保留珠"))
+    new_target = ",".join(str(final[b]) for b in _parse_int_list(target_raw, "错珠"))
+    new_removed = sorted(final[int(b)] for b in removed)
+    return new_cords, new_kept, new_target, new_removed
+
+
 def puzzle_to_dict(puzzle: Puzzle, plan: list[int] | None) -> dict:
     """生成给前端的视图数据。"""
     removable = sorted(puzzle.removable_beads())

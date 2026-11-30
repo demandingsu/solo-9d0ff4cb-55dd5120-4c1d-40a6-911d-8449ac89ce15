@@ -1,11 +1,13 @@
-"""核心规划算法测试：共用珠、保留珠、封口、最短性、改顺序、无解。"""
+"""核心规划算法测试：共用珠、保留珠、封口、最短性、改顺序、无解、改号。"""
 
 import pytest
 
 from app.solver import (
     MAX_BEADS,
     ValidationError,
+    apply_renumber,
     build_puzzle,
+    build_renumber_map,
 )
 
 
@@ -195,3 +197,92 @@ def test_remove_illegal_raises_and_state_unchanged():
 def test_chinese_punctuation_input():
     p = make([C("A", "1，2、3")], target="2")
     assert p.cords[0].beads == (1, 2, 3)
+
+
+# ---------- 工艺图改号 ----------
+
+def test_renumber_map_basic_batch():
+    # 同批多组一起生效，未登记的珠保持原号
+    final = build_renumber_map([(3, 30), (6, 60)], {1, 3, 5, 6})
+    assert final == {1: 1, 3: 30, 5: 5, 6: 60}
+
+
+def test_renumber_map_swap_two_numbers():
+    # 两个珠号对调：同批互指，同时交换而非链式传导
+    final = build_renumber_map([(3, 9), (9, 3)], {1, 3, 9})
+    assert final[3] == 9 and final[9] == 3 and final[1] == 1
+
+
+def test_renumber_map_rotation_not_chained():
+    # 1→2、2→3、3→1 同批是轮换；若链式传导 1 会变成 3
+    final = build_renumber_map([(1, 2), (2, 3), (3, 1)], {1, 2, 3})
+    assert final == {1: 2, 2: 3, 3: 1}
+
+
+def test_renumber_map_collision_with_unmapped_bead_rejected():
+    # 1→2 而 2 未登记改号：改完两颗珠同号，整批退回
+    with pytest.raises(ValidationError, match="同号"):
+        build_renumber_map([(1, 2)], {1, 2})
+
+
+def test_renumber_map_collision_within_batch_rejected():
+    # 同批两组新号撞车也算同号
+    with pytest.raises(ValidationError, match="同号"):
+        build_renumber_map([(1, 7), (2, 7)], {1, 2})
+
+
+def test_renumber_map_collision_counts_removed_bead():
+    # universe 含已拆下的珠 6：1→6 撞上已拆珠，同样整批退回
+    with pytest.raises(ValidationError, match="同号"):
+        build_renumber_map([(1, 6)], {1, 2, 6})
+
+
+def test_renumber_map_unknown_old_rejected():
+    with pytest.raises(ValidationError, match="不在挂饰上"):
+        build_renumber_map([(99, 100)], {1, 2})
+
+
+def test_renumber_map_repeated_old_rejected():
+    with pytest.raises(ValidationError, match="重复登记"):
+        build_renumber_map([(1, 5), (1, 6)], {1, 2})
+
+
+def test_renumber_map_empty_batch_rejected():
+    with pytest.raises(ValidationError):
+        build_renumber_map([], {1, 2})
+
+
+def test_apply_renumber_rewrites_cords_kept_target_removed():
+    cords = [
+        {"name": "绳A", "beads": "1,2,3,4", "left_sealed": False, "right_sealed": True},
+        {"name": "绳B", "beads": "5,3,6", "left_sealed": False, "right_sealed": False},
+    ]
+    final = build_renumber_map([(3, 30), (6, 60)], {1, 2, 3, 4, 5, 6})
+    new_cords, new_kept, new_target, new_removed = apply_renumber(
+        cords, "5", "4", [6], final
+    )
+    # 共用珠 3 在所穿的两根绳上一起换号
+    assert new_cords[0]["beads"] == "1,2,30,4"
+    assert new_cords[1]["beads"] == "5,30,60"
+    # 保留珠、错珠、已拆清单同步换号，仍对应原来的珠子
+    assert new_kept == "5"
+    assert new_target == "4"
+    assert new_removed == [60]
+    # 入参不被修改
+    assert cords[0]["beads"] == "1,2,3,4"
+
+
+def test_apply_renumber_then_rebuild_keeps_progress():
+    # 改号后的录入数据可直接重建 Puzzle，已拆进度保留
+    cords = [
+        {"name": "绳A", "beads": "1,2,3,4", "left_sealed": False, "right_sealed": True},
+        {"name": "绳B", "beads": "5,3,6", "left_sealed": False, "right_sealed": False},
+    ]
+    final = build_renumber_map([(4, 44)], {1, 2, 3, 4, 5, 6})
+    new_cords, new_kept, new_target, new_removed = apply_renumber(
+        cords, "5", "4", [1, 6], final
+    )
+    p = build_puzzle(new_cords, new_kept, new_target).restore(frozenset(new_removed))
+    assert p.target == 44
+    assert p.present == frozenset({2, 3, 5, 44})
+    assert p.plan() is not None and p.plan()[-1] == 44

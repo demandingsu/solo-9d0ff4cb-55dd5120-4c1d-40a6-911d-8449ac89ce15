@@ -9,7 +9,7 @@
 <body>
 <header>
   <h1>串珠挂饰返工规划</h1>
-  <p class="subtitle">录入绳序与封口，选中错珠，给出拆珠数最少的顺序；同一颗珠可穿在多根绳上，整件最多 {{ max_beads }} 颗。</p>
+  <p class="subtitle">录入绳序与封口，选中错珠，给出拆珠数最少的顺序；同一颗珠可穿在多根绳上，整件最多 {{ max_beads }} 颗。工艺图换号后可在返工页批量改号。</p>
 </header>
 
 <main>
@@ -52,6 +52,22 @@
       <div><strong>当前可拆：</strong><span id="removable-list">—</span></div>
       <div><strong>保留珠：</strong><span id="kept-list">—</span></div>
       <div><strong>已拆下：</strong><span id="removed-list">—</span></div>
+      <div><strong>珠号版本：</strong><span id="version-value">—</span></div>
+    </div>
+
+    <div class="renumber-box">
+      <h3>工艺图改号</h3>
+      <p class="hint">
+        工艺图换号后在此登记：一次可填多组「旧号 → 新号」，同批旧号都按改号前的编号认珠；
+        两个珠号对调就填两行互指（如 3→9 与 9→3）。共用珠会在所穿的每根绳上一起换号，
+        保留珠、错珠与已拆清单仍对应原来的珠子，剩余拆法显示新号。
+        若改完会有两颗珠同号（含已拆下的珠），整批自动退回。
+      </p>
+      <div id="renumber-rows"></div>
+      <div class="row-actions">
+        <button type="button" id="add-renumber" class="btn">＋ 添加一组</button>
+        <button type="button" id="submit-renumber" class="btn btn-primary">提交改号</button>
+      </div>
     </div>
 
     <div class="row-actions">
