@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>串珠挂饰返工规划</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>串珠挂饰返工规划</h1>
+  <p class="subtitle">录入绳序与封口，选中错珠，给出拆珠数最少的顺序；同一颗珠可穿在多根绳上，整件最多 {{ max_beads }} 颗。</p>
+</header>
+
+<main>
+  <!-- ============ 录入区 ============ -->
+  <section id="setup-panel" class="card">
+    <h2>1. 录入挂饰</h2>
+    <div id="cord-rows"></div>
+    <div class="row-actions">
+      <button type="button" id="add-cord" class="btn">＋ 添加一根绳</button>
+    </div>
+    <div class="form-grid">
+      <label>要保留的珠（逗号分隔，不可拆）
+        <input type="text" id="kept-input" placeholder="例如：2, 5">
+      </label>
+      <label>错珠（仅一颗）
+        <input type="text" id="target-input" placeholder="例如：4">
+      </label>
+    </div>
+    <div class="row-actions">
+      <button type="button" id="load-demo" class="btn btn-secondary">载入演示数据</button>
+      <button type="button" id="submit-setup" class="btn btn-primary">开始规划</button>
+    </div>
+    <p id="setup-error" class="error" hidden></p>
+  </section>
+
+  <!-- ============ 返工操作区 ============ -->
+  <section id="board-panel" class="card" hidden>
+    <h2>2. 返工操作</h2>
+    <div id="status-banner" class="banner" hidden></div>
+
+    <div class="plan-box">
+      <h3>最少拆珠顺序</h3>
+      <p id="plan-text" class="plan-text"></p>
+      <p id="plan-note" class="hint"></p>
+    </div>
+
+    <div id="cords-view"></div>
+
+    <div class="meta-grid">
+      <div><strong>当前可拆：</strong><span id="removable-list">—</span></div>
+      <div><strong>保留珠：</strong><span id="kept-list">—</span></div>
+      <div><strong>已拆下：</strong><span id="removed-list">—</span></div>
+    </div>
+
+    <div class="row-actions">
+      <button type="button" id="reset-btn" class="btn btn-secondary">恢复初始珠序</button>
+      <button type="button" id="reinit-btn" class="btn btn-secondary">重新录入</button>
+    </div>
+    <p id="board-error" class="error" hidden></p>
+    <p id="board-ok" class="ok" hidden></p>
+  </section>
+</main>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

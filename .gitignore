@@ -1,0 +1,9 @@
+# 本地 Python 环境引导产物（沙箱无 pip 时安装在工作区）
+/.bootstrap/
+/.home/
+/.pylibs/
+
+# Python 缓存
+__pycache__/
+*.pyc
+.pytest_cache/

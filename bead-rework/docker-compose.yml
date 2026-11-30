@@ -1,0 +1,11 @@
+services:
+  bead-rework:
+    build: .
+    image: bead-rework:latest
+    container_name: bead-rework
+    ports:
+      - "8000:8000"
+    environment:
+      # 生产部署请改成稳定的随机值
+      SECRET_KEY: "change-me-in-production"
+    restart: unless-stopped
